@@ -1,5 +1,7 @@
+import itertools
 import json
 import os
+import threading
 import time
 
 from bfcl_eval.constants.type_mappings import GORILLA_TO_OPENAPI
@@ -16,7 +18,8 @@ from bfcl_eval.model_handler.utils import (
 )
 from openai import OpenAI, RateLimitError
 from openai.types.responses import Response
-
+from openai.types.responses.response_output_item import McpCall
+from openai import APIError
 
 class OpenAIResponsesHandler(BaseHandler):
     def __init__(
@@ -30,6 +33,10 @@ class OpenAIResponsesHandler(BaseHandler):
         super().__init__(model_name, temperature, registry_name, is_fc_model, **kwargs)
         self.model_style = ModelStyle.OPENAI_RESPONSES
         self.client = OpenAI(**self._build_client_kwargs())
+        self.stream = kwargs.get("stream", False)
+        self._invalid_tool_counter = itertools.count(1)
+        self._debug_gate = threading.Event()
+        self._debug_gate.set()  # open by default
 
     def _build_client_kwargs(self):
         """Collect OpenAI client keyword arguments from environment variables, but only
@@ -80,7 +87,49 @@ class OpenAIResponsesHandler(BaseHandler):
     @retry_with_backoff(error_type=RateLimitError)
     def generate_with_backoff(self, **kwargs):
         start_time = time.time()
-        api_response = self.client.responses.create(**kwargs)
+
+        # self._debug_gate.wait()
+
+        # kwargs['metadata'] = {"request_id": getattr(self, '_debug_id', 'unknown')}
+        # kwargs['stream'] = True
+        valid_tool_names = {t["name"] for t in kwargs.get("tools", [])} if "tools" in kwargs else set()
+        if kwargs.get('stream'):
+            stream = self.client.responses.create(**kwargs)
+            for event in stream:
+                if event.type == "response.function_call_arguments.done" and event.name not in valid_tool_names:
+                    count = next(self._invalid_tool_counter)
+                    print(f"Invalid tool #{count}] {event.name}, valid: {valid_tool_names}")
+                if event.type == "response.completed":
+                    api_response = event.response
+        else:
+            api_response = self.client.responses.create(**kwargs)
+            for item in api_response.output:
+                if item.type == "function_call" and item.name not in valid_tool_names:
+                    count = next(self._invalid_tool_counter)
+                    print(f"[Invalid tool #{count}] {item.name}, valid: {valid_tool_names}")
+        # try:
+        #     api_response = self.client.responses.create(**kwargs)
+        #     print(api_response)
+        # except APIError as e:
+        #     import pdb; pdb.set_trace()
+        #     if "Unknown input type: mcp_call" in e.__str__():
+        #         import pdb; pdb.set_trace()
+        #     elif "Please reduce prompt" in e.__str__():
+        #         pass
+        #     elif "max_tokens must be at least" in e.__str__():
+        #         pass
+        #     else:
+        #         print(e)
+        #         import pdb; pdb.set_trace()
+        #     raise e
+        # try:
+        #     if isinstance(api_response.output[-1], McpCall):
+        #         if len(kwargs['input']) < 10:
+        #             import pdb; pdb.set_trace()
+        #         # import pdb; pdb.set_trace()
+        # except:
+        #     pass
+
         end_time = time.time()
 
         return api_response, end_time - start_time
@@ -120,6 +169,9 @@ class OpenAIResponsesHandler(BaseHandler):
 
         if len(tools) > 0:
             kwargs["tools"] = tools
+
+        if self.stream:
+            kwargs["stream"] = True
 
         return self.generate_with_backoff(**kwargs)
 

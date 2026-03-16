@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import time
@@ -16,6 +17,10 @@ from bfcl_eval.model_handler.utils import (
     system_prompt_pre_processing_chat_model,
 )
 from openai import OpenAI, RateLimitError
+from openai.types.chat import ChatCompletion, ChatCompletionMessage
+from openai.types.chat.chat_completion import Choice
+from openai.types.chat.chat_completion_message_tool_call import ChatCompletionMessageToolCall, Function
+from openai.types import CompletionUsage
 
 
 class OpenAICompletionsHandler(BaseHandler):
@@ -30,6 +35,8 @@ class OpenAICompletionsHandler(BaseHandler):
         super().__init__(model_name, temperature, registry_name, is_fc_model, **kwargs)
         self.model_style = ModelStyle.OPENAI_COMPLETIONS
         self.client = OpenAI(**self._build_client_kwargs())
+        self.stream = kwargs.get("stream", False)
+        self._invalid_tool_counter = itertools.count(1)
 
     def _build_client_kwargs(self):
         """Collect OpenAI client keyword arguments from environment variables, but only
@@ -69,10 +76,114 @@ class OpenAICompletionsHandler(BaseHandler):
     @retry_with_backoff(error_type=RateLimitError)
     def generate_with_backoff(self, **kwargs):
         start_time = time.time()
-        api_response = self.client.chat.completions.create(**kwargs)
-        end_time = time.time()
+        valid_tool_names = {t["function"]["name"] for t in kwargs.get("tools", [])} if "tools" in kwargs else set()
+        try: 
+            if kwargs.get("stream"):
+                chunks = []
+                stream = self.client.chat.completions.create(**kwargs)
+                for chunk in stream:
+                    chunks.append(chunk)
+                    choice = chunk.choices[0] if chunk.choices else None
+                    if choice and choice.delta and choice.delta.tool_calls:
+                        for tc in choice.delta.tool_calls:
+                            if tc.function and tc.function.name and tc.function.name not in valid_tool_names:
+                                count = next(self._invalid_tool_counter)
+                                print(f"[Invalid tool #{count}] {tc.function.name}, valid: {valid_tool_names}")
+                api_response = self._assemble_chat_completion(chunks)
+
+                msg = api_response.choices[0].message
+                if not msg.content and not msg.tool_calls and len(kwargs.get('messages')) < 10:
+                # if not msg.content and not msg.tool_calls:
+                    print(f"WARNING: assembled response has neither content nor tool_calls (id={api_response.id})")
+                    import pdb; pdb.set_trace()
+
+                mult_tools = api_response.choices[0].message.tool_calls
+                if mult_tools and len(mult_tools) > 1:
+                    print("Multple tool calls")
+                    import pdb; pdb.set_trace()
+            else:
+                api_response = self.client.chat.completions.create(**kwargs)
+                tool_calls = api_response.choices[0].message.tool_calls or []
+                for tc in tool_calls:
+                    if tc.function.name not in valid_tool_names:
+                        count = next(self._invalid_tool_counter)
+                        print(f"[Invalid tool #{count}] {tc.function.name}, valid: {valid_tool_names}")
+
+            end_time = time.time()
+        except Exception as e:
+            print(e.__str__())
+            if len(kwargs.get('messages'), []) < 10:
+                import pdb; pdb.set_trace()
+            print("Main Exception")
 
         return api_response, end_time - start_time
+
+    def _assemble_chat_completion(self, chunks) -> ChatCompletion:
+        """Reconstruct a ChatCompletion from streamed ChatCompletionChunk objects."""
+        reasoning = ""
+        content = ""
+        tool_call_idx = -1
+        tool_call_args = []
+        tool_call_names = []
+        tool_call_ids = []
+        finish_reason = None
+        last_chunk = chunks[-1]
+
+        for chunk in chunks:
+            choice = chunk.choices[0] if chunk.choices else None
+            if not choice:
+                continue
+            if choice.finish_reason:
+                finish_reason = choice.finish_reason
+            delta = choice.delta
+            if delta.content:
+                content += delta.content
+            if hasattr(delta, "reasoning") and delta.reasoning:
+                reasoning += delta.reasoning
+            if delta.tool_calls:
+                for tc in delta.tool_calls:
+                    if tc.index != tool_call_idx:
+                        tool_call_idx = tc.index
+                        tool_call_args.append("")
+                        tool_call_names.append("")
+                        tool_call_ids.append("")
+                    if tc.function:
+                        if tc.function.name:
+                            tool_call_names[tc.index] = tc.function.name
+                        if tc.function.arguments:
+                            tool_call_args[tc.index] += tc.function.arguments
+                    if tc.id:
+                        tool_call_ids[tc.index] = tc.id
+
+        tool_calls = [
+            ChatCompletionMessageToolCall(
+                id=tool_call_ids[i],
+                function=Function(name=tool_call_names[i], arguments=tool_call_args[i]),
+                type="function",
+            )
+            for i in range(len(tool_call_names))
+        ] or None
+        # if tool_calls and len(tool_calls) > 1:
+        #     import pdb; pdb.set_trace()
+        message = ChatCompletionMessage(
+            role="assistant",
+            content=content or None,
+            tool_calls=tool_calls,
+        )
+        if reasoning:
+            message.reasoning = reasoning
+        usage = last_chunk.usage if last_chunk.usage else CompletionUsage(
+            prompt_tokens=0, completion_tokens=0, total_tokens=0
+        )
+
+        return ChatCompletion(
+            id=last_chunk.id,
+            choices=[Choice(finish_reason=finish_reason, index=0, message=message)],
+            created=last_chunk.created,
+            model=last_chunk.model,
+            object="chat.completion",
+            usage=usage,
+        )
 
     #### FC methods ####
 
@@ -90,6 +201,9 @@ class OpenAICompletionsHandler(BaseHandler):
 
         if len(tools) > 0:
             kwargs["tools"] = tools
+
+        if self.stream:
+            kwargs["stream"] = True
 
         return self.generate_with_backoff(**kwargs)
 

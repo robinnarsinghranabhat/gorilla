@@ -2,6 +2,7 @@ import argparse
 import heapq
 import multiprocessing as mp
 import os
+import random
 import queue
 import shutil
 import threading
@@ -88,6 +89,7 @@ def build_handler(model_name, temperature):
         temperature=temperature,
         registry_name=model_name,
         is_fc_model=config.is_fc_model,
+        stream=config.stream,
     )
     return handler
 
@@ -283,6 +285,17 @@ def generate_results(args, model_name, test_cases_total):
             for test_case_id, dependency_ids in dependencies.items()
             if not dependency_ids
         ]
+        # ready_queue = [
+        #     (random.random(), test_case_id)
+        #     for test_case_id, dependency_ids in dependencies.items()
+        #     if not dependency_ids
+        # ]
+        # import pdb; pdb.set_trace()
+        # ready_queue = [
+        #     (-1 if test_case_id == "multi_turn_base_22" else random.random(), test_case_id)
+        #     for test_case_id, dependency_ids in dependencies.items()
+        #     if not dependency_ids
+        # ]
         heapq.heapify(ready_queue)
         in_flight: dict[Future, str] = {}  # future -> test_case_id
         completed = set()
@@ -329,6 +342,10 @@ def generate_results(args, model_name, test_cases_total):
                     for child_id in children_of[test_case_id]:
                         dependencies[child_id].discard(test_case_id)
                         if not dependencies[child_id]:
+                            # heapq.heappush(
+                            #     ready_queue,
+                            #     (random.random(), child_id),
+                            # )
                             heapq.heappush(
                                 ready_queue,
                                 (sort_key(id_to_test_case[child_id]), child_id),
@@ -348,6 +365,14 @@ def generate_results(args, model_name, test_cases_total):
                     in_flight[future] = test_case_id
 
     finally:
+        # Write invalid tool call count to file
+        invalid_count = next(handler._invalid_tool_counter) - 1 if hasattr(handler, '_invalid_tool_counter') else 0
+        if invalid_count > 0:
+            invalid_tools_path = RESULT_PATH / model_name.replace("/", "-")
+            invalid_tools_path.mkdir(parents=True, exist_ok=True)
+            with open(invalid_tools_path / "invalid_tools.txt", "w") as f:
+                f.write(f"Total invalid tool calls: {invalid_count}\n")
+
         # Signal writer thread to finish and wait for it
         write_queue.put(None)
         writer_thread.join()
