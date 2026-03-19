@@ -235,6 +235,9 @@ class BaseHandler:
                 model_response_data = self._parse_query_response_FC(api_response)
                 model_responses = model_response_data["model_responses"]
 
+                if isinstance(model_responses, list) and len(model_responses) == 0:
+                    next(self._empty_response_counter)
+
                 # Add the assistant message to the chat history
                 inference_data = self._add_assistant_message_FC(
                     inference_data, model_response_data

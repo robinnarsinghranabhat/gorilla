@@ -44,6 +44,8 @@ def get_args():
     parser.add_argument("--result-dir", default=None, type=str)
     parser.add_argument("--run-ids", action="store_true", default=False)
     parser.add_argument("--allow-overwrite", "-o", action="store_true", default=False)
+    parser.add_argument("--num-tests", type=int, default=10,
+        help="Only run the first N test cases (after sorting). Useful for quick smoke tests.")
     parser.add_argument(
         "--skip-server-setup",
         action="store_true",
@@ -280,22 +282,18 @@ def generate_results(args, model_name, test_cases_total):
 
         id_to_test_case = {test_case["id"]: test_case for test_case in test_cases_total}
 
-        ready_queue = [
-            (sort_key(id_to_test_case[test_case_id]), test_case_id)
-            for test_case_id, dependency_ids in dependencies.items()
-            if not dependency_ids
-        ]
-        # ready_queue = [
-        #     (random.random(), test_case_id)
-        #     for test_case_id, dependency_ids in dependencies.items()
-        #     if not dependency_ids
-        # ]
-        # import pdb; pdb.set_trace()
-        # ready_queue = [
-        #     (-1 if test_case_id == "multi_turn_base_22" else random.random(), test_case_id)
-        #     for test_case_id, dependency_ids in dependencies.items()
-        #     if not dependency_ids
-        # ]
+        if getattr(args, 'randomize', False):
+            ready_queue = [
+                (random.random(), test_case_id)
+                for test_case_id, dependency_ids in dependencies.items()
+                if not dependency_ids
+            ]
+        else:
+            ready_queue = [
+                (sort_key(id_to_test_case[test_case_id]), test_case_id)
+                for test_case_id, dependency_ids in dependencies.items()
+                if not dependency_ids
+            ]
         heapq.heapify(ready_queue)
         in_flight: dict[Future, str] = {}  # future -> test_case_id
         completed = set()
@@ -342,14 +340,16 @@ def generate_results(args, model_name, test_cases_total):
                     for child_id in children_of[test_case_id]:
                         dependencies[child_id].discard(test_case_id)
                         if not dependencies[child_id]:
-                            # heapq.heappush(
-                            #     ready_queue,
-                            #     (random.random(), child_id),
-                            # )
-                            heapq.heappush(
-                                ready_queue,
-                                (sort_key(id_to_test_case[child_id]), child_id),
-                            )
+                            if getattr(args, 'randomize', False):
+                                heapq.heappush(
+                                    ready_queue,
+                                    (random.random(), child_id),
+                                )
+                            else:
+                                heapq.heappush(
+                                    ready_queue,
+                                    (sort_key(id_to_test_case[child_id]), child_id),
+                                )
 
                 # refill the pool up to max_workers
                 while ready_queue and len(in_flight) < num_threads:
@@ -379,6 +379,20 @@ def generate_results(args, model_name, test_cases_total):
                 f.write(f"Total invalid tool calls: {invalid_count}\n")
                 f.write(f"Total empty responses (no content/tool_calls): {empty_count}\n")
                 f.write(f"Total empty model responses (empty execute): {empty_model_count}\n")
+
+        # Write error tracking files
+        if hasattr(handler, '_error_counts') and handler._error_counts:
+            error_dir = RESULT_PATH / model_name.replace("/", "-")
+            error_dir.mkdir(parents=True, exist_ok=True)
+            with open(error_dir / "error_summary.txt", "w") as f:
+                f.write(f"Total unique error types: {len(handler._error_counts)}\n")
+                f.write(f"Total errors: {sum(handler._error_counts.values())}\n\n")
+                for err_type, count in sorted(handler._error_counts.items(), key=lambda x: -x[1]):
+                    f.write(f"[{count}x] {err_type}\n")
+            with open(error_dir / "error_details.txt", "w") as f:
+                for i, err in enumerate(handler._error_log, 1):
+                    f.write(f"--- Error #{i} ---\n{err}\n\n")
+            print(f"\nError files written to {error_dir}/")
 
         # Signal writer thread to finish and wait for it
         write_queue.put(None)
@@ -443,6 +457,9 @@ def main(args):
             all_test_categories,
             deepcopy(all_test_entries_involved),
         )
+
+        if args.num_tests is not None:
+            test_cases_total = test_cases_total[:args.num_tests]
 
         if len(test_cases_total) == 0:
             tqdm.write(

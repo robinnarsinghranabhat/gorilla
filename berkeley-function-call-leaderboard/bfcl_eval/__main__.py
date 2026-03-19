@@ -163,6 +163,16 @@ def generate(
         "--lora-modules",
         help='Specify the path to the LoRA modules for vLLM backend in name="path" format. Can be specified multiple times.',
     ),
+    num_tests: Optional[int] = typer.Option(
+        None,
+        "--num-tests",
+        help="Only run the first N test cases (after sorting). Useful for quick smoke tests.",
+    ),
+    randomize: bool = typer.Option(
+        False,
+        "--randomize",
+        help="Randomize the order of test cases instead of running sequentially.",
+    ),
 ):
     """
     Generate the LLM response for one or more models on a test-category (same as openfunctions_evaluation.py).
@@ -186,6 +196,8 @@ def generate(
         enable_lora=enable_lora,
         max_lora_rank=max_lora_rank,
         lora_modules=lora_modules,
+        num_tests=num_tests,
+        randomize=randomize,
     )
     load_dotenv(dotenv_path=DOTENV_PATH, verbose=True, override=True)  # Load the .env file
     generation_main(args)

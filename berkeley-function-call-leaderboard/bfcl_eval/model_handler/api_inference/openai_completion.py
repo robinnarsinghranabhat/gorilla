@@ -1,7 +1,10 @@
 import itertools
 import json
 import os
+import re
+import threading
 import time
+from collections import defaultdict
 from typing import Any
 
 from bfcl_eval.constants.type_mappings import GORILLA_TO_OPENAPI
@@ -38,7 +41,10 @@ class OpenAICompletionsHandler(BaseHandler):
         self.stream = kwargs.get("stream", False)
         self._invalid_tool_counter = itertools.count(1)
         self._empty_response_counter = itertools.count(1)
-        
+        self._error_counts = defaultdict(int)  # normalized error type -> count
+        self._error_log = []  # every individual error string
+        self._debug_gate = threading.Event()
+        self._debug_gate.set()  # open by default; clear() to pause all threads
 
     def _build_client_kwargs(self):
         """Collect OpenAI client keyword arguments from environment variables, but only
@@ -75,14 +81,33 @@ class OpenAICompletionsHandler(BaseHandler):
         else:
             return default_decode_execute_prompting(result)
 
+    def _debug_break(self, msg=""):
+        """Pause all other threads and drop into pdb. Call self._debug_gate.set() in pdb to resume."""
+        self._debug_gate.clear()
+        if msg:
+            print(msg)
+        import pdb; pdb.set_trace()
+        self._debug_gate.set()
+
+    @staticmethod
+    def _normalize_error(err_str: str) -> str:
+        """Collapse variable numbers/values so errors of the same kind group together."""
+        # e.g. "got -32" -> "got <NUM>", "value=-32" -> "value=<NUM>"
+        normalized = re.sub(r'-?\d+', '<NUM>', err_str)
+        # Collapse hex/ids like call_abc123
+        normalized = re.sub(r'[a-f0-9]{8,}', '<ID>', normalized)
+        return normalized
+
     @retry_with_backoff(error_type=RateLimitError)
     def generate_with_backoff(self, **kwargs):
+        self._debug_gate.wait()  # blocks if another thread hit an exception
         start_time = time.time()
         valid_tool_names = {t["function"]["name"] for t in kwargs.get("tools", [])} if "tools" in kwargs else set()
-        try: 
+        try:
             if kwargs.get("stream"):
                 chunks = []
                 stream = self.client.chat.completions.create(**kwargs)
+                total_chunks = len(chunks)
                 for chunk in stream:
                     chunks.append(chunk)
                     choice = chunk.choices[0] if chunk.choices else None
@@ -108,21 +133,12 @@ class OpenAICompletionsHandler(BaseHandler):
 
             end_time = time.time()
         except Exception as e:
-            err_str = e.__str__()
-            print(err_str)
-            
-            if "mcp_call" in err_str:
-                pass
-            elif "max_tokens must be at least" in err_str:
-                import pdb; pdb.set_trace()
-                # pass
-            elif "unexpected tokens remaining in message" in err_str:
-                pass
-            else:
-                # pass
-                import pdb; pdb.set_trace()
+            err_str = str(e)
+            normalized = self._normalize_error(err_str)
+            self._error_counts[normalized] += 1
+            self._error_log.append(err_str)
+            # self._debug_break(err_str)
             raise e
-            print("Main Exception")
 
         return api_response, end_time - start_time
 
@@ -171,8 +187,15 @@ class OpenAICompletionsHandler(BaseHandler):
             )
             for i in range(len(tool_call_names))
         ] or []
-        # if tool_calls and len(tool_calls) > 1:
-        #     import pdb; pdb.set_trace()
+
+        if finish_reason is None:
+            err_msg = "Stream missing finish_reason, defaulting to 'tool_calls' or 'stop'"
+            self._error_counts[err_msg] += 1
+            self._error_log.append(err_msg)
+            finish_reason = "tool_calls" if tool_calls else "stop"
+            # This is buggy !!
+            # self._debug_break()
+
         message = ChatCompletionMessage(
             role="assistant",
             content=content or "",
