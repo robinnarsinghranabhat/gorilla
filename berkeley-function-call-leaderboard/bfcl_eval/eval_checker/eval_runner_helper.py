@@ -297,267 +297,270 @@ def generate_leaderboard_csv(leaderboard_table, output_path):
     data_format_sensitivity = []
     data_combined = []
     for model_name, value in leaderboard_table.items():
-        model_name_escaped = model_name.replace("_", "/")
-        model_config = MODEL_CONFIG_MAPPING[model_name_escaped]
+        try: 
+            model_name_escaped = model_name.replace("_", "/")
+            model_config = MODEL_CONFIG_MAPPING[model_name_escaped]
 
-        cost_data = value.get("cost", {"input_data": [], "output_data": []})
-        latency_data = value.get("latency", {"data": []})
-        cost, latency_mean, latency_std, percentile_95_latency = get_cost_latency_info(
-            model_name_escaped, cost_data, latency_data
-        )
+            cost_data = value.get("cost", {"input_data": [], "output_data": []})
+            latency_data = value.get("latency", {"data": []})
+            cost, latency_mean, latency_std, percentile_95_latency = get_cost_latency_info(
+                model_name_escaped, cost_data, latency_data
+            )
 
-        # Non-Live Score
-        python_simple_ast_non_live = get_category_score(value, "simple_python")
-        python_multiple_ast_non_live = get_category_score(value, "multiple")
-        python_parallel_ast_non_live = get_category_score(value, "parallel")
-        python_parallel_multiple_ast_non_live = get_category_score(
-            value, "parallel_multiple"
-        )
-        java_simple_ast_non_live = get_category_score(value, "simple_java")
-        javascript_simple_ast_non_live = get_category_score(value, "simple_javascript")
-        irrelevance_non_live = get_category_score(value, "irrelevance")
+            # Non-Live Score
+            python_simple_ast_non_live = get_category_score(value, "simple_python")
+            python_multiple_ast_non_live = get_category_score(value, "multiple")
+            python_parallel_ast_non_live = get_category_score(value, "parallel")
+            python_parallel_multiple_ast_non_live = get_category_score(
+                value, "parallel_multiple"
+            )
+            java_simple_ast_non_live = get_category_score(value, "simple_java")
+            javascript_simple_ast_non_live = get_category_score(value, "simple_javascript")
+            irrelevance_non_live = get_category_score(value, "irrelevance")
 
-        simple_ast_non_live = calculate_unweighted_accuracy(
-            [
-                python_simple_ast_non_live,
-                java_simple_ast_non_live,
-                javascript_simple_ast_non_live,
-            ]
-        )
-        multiple_ast_non_live = python_multiple_ast_non_live
-        parallel_ast_non_live = python_parallel_ast_non_live
-        parallel_multiple_ast_non_live = python_parallel_multiple_ast_non_live
+            simple_ast_non_live = calculate_unweighted_accuracy(
+                [
+                    python_simple_ast_non_live,
+                    java_simple_ast_non_live,
+                    javascript_simple_ast_non_live,
+                ]
+            )
+            multiple_ast_non_live = python_multiple_ast_non_live
+            parallel_ast_non_live = python_parallel_ast_non_live
+            parallel_multiple_ast_non_live = python_parallel_multiple_ast_non_live
 
-        summary_ast_non_live = calculate_unweighted_accuracy(
-            [
-                simple_ast_non_live,
-                multiple_ast_non_live,
-                parallel_ast_non_live,
-                parallel_multiple_ast_non_live,
-            ]
-        )
-        overall_accuracy_non_live = calculate_unweighted_accuracy(
-            [
-                simple_ast_non_live,
-                multiple_ast_non_live,
-                parallel_ast_non_live,
-                parallel_multiple_ast_non_live,
-            ],
-            display_na_if_category_missing=False,
-        )
+            summary_ast_non_live = calculate_unweighted_accuracy(
+                [
+                    simple_ast_non_live,
+                    multiple_ast_non_live,
+                    parallel_ast_non_live,
+                    parallel_multiple_ast_non_live,
+                ]
+            )
+            overall_accuracy_non_live = calculate_unweighted_accuracy(
+                [
+                    simple_ast_non_live,
+                    multiple_ast_non_live,
+                    parallel_ast_non_live,
+                    parallel_multiple_ast_non_live,
+                ],
+                display_na_if_category_missing=False,
+            )
 
-        data_non_live.append(
-            [
-                "N/A",
-                model_config.display_name,
-                overall_accuracy_non_live["display_accuracy"],
-                summary_ast_non_live["display_accuracy"],
-                simple_ast_non_live["display_accuracy"],
-                python_simple_ast_non_live["display_accuracy"],
-                java_simple_ast_non_live["display_accuracy"],
-                javascript_simple_ast_non_live["display_accuracy"],
-                multiple_ast_non_live["display_accuracy"],
-                parallel_ast_non_live["display_accuracy"],
-                parallel_multiple_ast_non_live["display_accuracy"],
-                irrelevance_non_live["display_accuracy"],
-            ]
-        )
+            data_non_live.append(
+                [
+                    "N/A",
+                    model_config.display_name,
+                    overall_accuracy_non_live["display_accuracy"],
+                    summary_ast_non_live["display_accuracy"],
+                    simple_ast_non_live["display_accuracy"],
+                    python_simple_ast_non_live["display_accuracy"],
+                    java_simple_ast_non_live["display_accuracy"],
+                    javascript_simple_ast_non_live["display_accuracy"],
+                    multiple_ast_non_live["display_accuracy"],
+                    parallel_ast_non_live["display_accuracy"],
+                    parallel_multiple_ast_non_live["display_accuracy"],
+                    irrelevance_non_live["display_accuracy"],
+                ]
+            )
 
-        # Live Score
-        python_simple_ast_live = get_category_score(value, "live_simple")
-        python_multiple_ast_live = get_category_score(value, "live_multiple")
-        python_parallel_ast_live = get_category_score(value, "live_parallel")
-        python_parallel_multiple_ast_live = get_category_score(
-            value, "live_parallel_multiple"
-        )
-        irrelevance_live = get_category_score(value, "live_irrelevance")
-        relevance_live = get_category_score(value, "live_relevance")
-        summary_ast_live = calculate_weighted_accuracy(
-            [
-                python_simple_ast_live,
-                python_multiple_ast_live,
-                python_parallel_ast_live,
-                python_parallel_multiple_ast_live,
-            ]
-        )
+            # Live Score
+            python_simple_ast_live = get_category_score(value, "live_simple")
+            python_multiple_ast_live = get_category_score(value, "live_multiple")
+            python_parallel_ast_live = get_category_score(value, "live_parallel")
+            python_parallel_multiple_ast_live = get_category_score(
+                value, "live_parallel_multiple"
+            )
+            irrelevance_live = get_category_score(value, "live_irrelevance")
+            relevance_live = get_category_score(value, "live_relevance")
+            summary_ast_live = calculate_weighted_accuracy(
+                [
+                    python_simple_ast_live,
+                    python_multiple_ast_live,
+                    python_parallel_ast_live,
+                    python_parallel_multiple_ast_live,
+                ]
+            )
 
-        overall_accuracy_live = calculate_weighted_accuracy(
-            [
-                python_simple_ast_live,
-                python_multiple_ast_live,
-                python_parallel_ast_live,
-                python_parallel_multiple_ast_live,
-            ],
-            display_na_if_category_missing=False,
-        )
+            overall_accuracy_live = calculate_weighted_accuracy(
+                [
+                    python_simple_ast_live,
+                    python_multiple_ast_live,
+                    python_parallel_ast_live,
+                    python_parallel_multiple_ast_live,
+                ],
+                display_na_if_category_missing=False,
+            )
 
-        data_live.append(
-            [
-                "N/A",
-                model_config.display_name,
-                overall_accuracy_live["display_accuracy"],
-                summary_ast_live["display_accuracy"],
-                python_simple_ast_live["display_accuracy"],
-                python_multiple_ast_live["display_accuracy"],
-                python_parallel_ast_live["display_accuracy"],
-                python_parallel_multiple_ast_live["display_accuracy"],
-                irrelevance_live["display_accuracy"],
-                relevance_live["display_accuracy"],
-            ]
-        )
+            data_live.append(
+                [
+                    "N/A",
+                    model_config.display_name,
+                    overall_accuracy_live["display_accuracy"],
+                    summary_ast_live["display_accuracy"],
+                    python_simple_ast_live["display_accuracy"],
+                    python_multiple_ast_live["display_accuracy"],
+                    python_parallel_ast_live["display_accuracy"],
+                    python_parallel_multiple_ast_live["display_accuracy"],
+                    irrelevance_live["display_accuracy"],
+                    relevance_live["display_accuracy"],
+                ]
+            )
 
-        # Multi-Turn Score
-        multi_turn_base = get_category_score(value, "multi_turn_base")
-        multi_turn_miss_func = get_category_score(value, "multi_turn_miss_func")
-        multi_turn_miss_param = get_category_score(value, "multi_turn_miss_param")
-        multi_turn_long_context = get_category_score(value, "multi_turn_long_context")
-        overall_accuracy_multi_turn = calculate_unweighted_accuracy(
-            [
-                multi_turn_base,
-                multi_turn_miss_func,
-                multi_turn_miss_param,
-                multi_turn_long_context,
-            ],
-            display_na_if_category_missing=False,
-        )
+            # Multi-Turn Score
+            multi_turn_base = get_category_score(value, "multi_turn_base")
+            multi_turn_miss_func = get_category_score(value, "multi_turn_miss_func")
+            multi_turn_miss_param = get_category_score(value, "multi_turn_miss_param")
+            multi_turn_long_context = get_category_score(value, "multi_turn_long_context")
+            overall_accuracy_multi_turn = calculate_unweighted_accuracy(
+                [
+                    multi_turn_base,
+                    multi_turn_miss_func,
+                    multi_turn_miss_param,
+                    multi_turn_long_context,
+                ],
+                display_na_if_category_missing=False,
+            )
 
-        data_multi_turn.append(
-            [
-                "N/A",
-                model_config.display_name,
-                overall_accuracy_multi_turn["display_accuracy"],
-                multi_turn_base["display_accuracy"],
-                multi_turn_miss_func["display_accuracy"],
-                multi_turn_miss_param["display_accuracy"],
-                multi_turn_long_context["display_accuracy"],
-            ]
-        )
+            data_multi_turn.append(
+                [
+                    "N/A",
+                    model_config.display_name,
+                    overall_accuracy_multi_turn["display_accuracy"],
+                    multi_turn_base["display_accuracy"],
+                    multi_turn_miss_func["display_accuracy"],
+                    multi_turn_miss_param["display_accuracy"],
+                    multi_turn_long_context["display_accuracy"],
+                ]
+            )
 
-        # Agentic Score
-        web_search_base = get_category_score(value, "web_search_base")
-        web_search_no_snippet = get_category_score(value, "web_search_no_snippet")
-        summary_web_search = calculate_unweighted_accuracy(
-            [
-                web_search_base,
-                web_search_no_snippet,
-            ]
-        )
-        memory_kv = get_category_score(value, "memory_kv")
-        memory_vector = get_category_score(value, "memory_vector")
-        memory_rec_sum = get_category_score(value, "memory_rec_sum")
-        summary_memory = calculate_unweighted_accuracy(
-            [
-                memory_kv,
-                memory_vector,
-                memory_rec_sum,
-            ]
-        )
-        overall_accuracy_agentic = calculate_unweighted_accuracy(
-            [
-                summary_web_search,
-                summary_memory,
-            ],
-            display_na_if_category_missing=False,
-        )
+            # Agentic Score
+            web_search_base = get_category_score(value, "web_search_base")
+            web_search_no_snippet = get_category_score(value, "web_search_no_snippet")
+            summary_web_search = calculate_unweighted_accuracy(
+                [
+                    web_search_base,
+                    web_search_no_snippet,
+                ]
+            )
+            memory_kv = get_category_score(value, "memory_kv")
+            memory_vector = get_category_score(value, "memory_vector")
+            memory_rec_sum = get_category_score(value, "memory_rec_sum")
+            summary_memory = calculate_unweighted_accuracy(
+                [
+                    memory_kv,
+                    memory_vector,
+                    memory_rec_sum,
+                ]
+            )
+            overall_accuracy_agentic = calculate_unweighted_accuracy(
+                [
+                    summary_web_search,
+                    summary_memory,
+                ],
+                display_na_if_category_missing=False,
+            )
 
-        data_agentic.append(
-            [
-                "N/A",
-                model_config.display_name,
-                overall_accuracy_agentic["display_accuracy"],
-                summary_web_search["display_accuracy"],
-                web_search_base["display_accuracy"],
-                web_search_no_snippet["display_accuracy"],
-                summary_memory["display_accuracy"],
-                memory_kv["display_accuracy"],
-                memory_vector["display_accuracy"],
-                memory_rec_sum["display_accuracy"],
-            ]
-        )
+            data_agentic.append(
+                [
+                    "N/A",
+                    model_config.display_name,
+                    overall_accuracy_agentic["display_accuracy"],
+                    summary_web_search["display_accuracy"],
+                    web_search_base["display_accuracy"],
+                    web_search_no_snippet["display_accuracy"],
+                    summary_memory["display_accuracy"],
+                    memory_kv["display_accuracy"],
+                    memory_vector["display_accuracy"],
+                    memory_rec_sum["display_accuracy"],
+                ]
+            )
 
-        # Total Score
-        total_irrelevance = calculate_unweighted_accuracy(
-            [irrelevance_non_live, irrelevance_live]
-        )
-        total_relevance = relevance_live
+            # Total Score
+            total_irrelevance = calculate_unweighted_accuracy(
+                [irrelevance_non_live, irrelevance_live]
+            )
+            total_relevance = relevance_live
 
-        # Format Sensitivity statistics
-        format_sensitivity_metadata = value.get("format_sensitivity", {})
-        format_sensitivity_max_delta = format_sensitivity_metadata.get(
-            "accuracy_max_delta", "N/A"
-        )
-        format_sensitivity_std = format_sensitivity_metadata.get("accuracy_std", "N/A")
+            # Format Sensitivity statistics
+            format_sensitivity_metadata = value.get("format_sensitivity", {})
+            format_sensitivity_max_delta = format_sensitivity_metadata.get(
+                "accuracy_max_delta", "N/A"
+            )
+            format_sensitivity_std = format_sensitivity_metadata.get("accuracy_std", "N/A")
 
-        # Prepare row for format sensitivity CSV
-        config_accuracy_values = []
-        for cfg in all_format_configs:
-            cfg_stats = format_sensitivity_metadata.get(cfg, {})
-            cfg_acc = cfg_stats.get("accuracy", "N/A")
-            config_accuracy_values.append(cfg_acc)
+            # Prepare row for format sensitivity CSV
+            config_accuracy_values = []
+            for cfg in all_format_configs:
+                cfg_stats = format_sensitivity_metadata.get(cfg, {})
+                cfg_acc = cfg_stats.get("accuracy", "N/A")
+                config_accuracy_values.append(cfg_acc)
 
-        data_format_sensitivity.append(
-            [
-                "N/A",
-                model_config.display_name,
-                format_sensitivity_max_delta,
-                format_sensitivity_std,
-                *config_accuracy_values,
-            ]
-        )
+            data_format_sensitivity.append(
+                [
+                    "N/A",
+                    model_config.display_name,
+                    format_sensitivity_max_delta,
+                    format_sensitivity_std,
+                    *config_accuracy_values,
+                ]
+            )
 
-        # TODO: @HuanzhiMao adjust the weights
-        total_overall_accuracy = calculate_percentage_weighted_accuracy(
-            [
-                overall_accuracy_non_live,
-                overall_accuracy_live,
-                total_irrelevance,
-                overall_accuracy_multi_turn,
-                overall_accuracy_agentic,
-            ],
-            [10, 10, 10, 30, 40],
-            display_na_if_category_missing=False,
-        )
+            # TODO: @HuanzhiMao adjust the weights
+            total_overall_accuracy = calculate_percentage_weighted_accuracy(
+                [
+                    overall_accuracy_non_live,
+                    overall_accuracy_live,
+                    total_irrelevance,
+                    overall_accuracy_multi_turn,
+                    overall_accuracy_agentic,
+                ],
+                [10, 10, 10, 30, 40],
+                display_na_if_category_missing=False,
+            )
 
-        data_combined.append(
-            [
-                "N/A",
-                total_overall_accuracy["display_accuracy"],
-                model_config.display_name,
-                model_config.url,
-                cost,
-                latency_mean,
-                latency_std,
-                percentile_95_latency,
-                summary_ast_non_live["display_accuracy"],
-                simple_ast_non_live["display_accuracy"],
-                multiple_ast_non_live["display_accuracy"],
-                parallel_ast_non_live["display_accuracy"],
-                parallel_multiple_ast_non_live["display_accuracy"],
-                overall_accuracy_live["display_accuracy"],
-                python_simple_ast_live["display_accuracy"],
-                python_multiple_ast_live["display_accuracy"],
-                python_parallel_ast_live["display_accuracy"],
-                python_parallel_multiple_ast_live["display_accuracy"],
-                overall_accuracy_multi_turn["display_accuracy"],
-                multi_turn_base["display_accuracy"],
-                multi_turn_miss_func["display_accuracy"],
-                multi_turn_miss_param["display_accuracy"],
-                multi_turn_long_context["display_accuracy"],
-                summary_web_search["display_accuracy"],
-                web_search_base["display_accuracy"],
-                web_search_no_snippet["display_accuracy"],
-                summary_memory["display_accuracy"],
-                memory_kv["display_accuracy"],
-                memory_vector["display_accuracy"],
-                memory_rec_sum["display_accuracy"],
-                total_relevance["display_accuracy"],
-                total_irrelevance["display_accuracy"],
-                format_sensitivity_max_delta,
-                format_sensitivity_std,
-                model_config.org,
-                model_config.license,
-            ]
-        )
+            data_combined.append(
+                [
+                    "N/A",
+                    total_overall_accuracy["display_accuracy"],
+                    model_config.display_name,
+                    model_config.url,
+                    cost,
+                    latency_mean,
+                    latency_std,
+                    percentile_95_latency,
+                    summary_ast_non_live["display_accuracy"],
+                    simple_ast_non_live["display_accuracy"],
+                    multiple_ast_non_live["display_accuracy"],
+                    parallel_ast_non_live["display_accuracy"],
+                    parallel_multiple_ast_non_live["display_accuracy"],
+                    overall_accuracy_live["display_accuracy"],
+                    python_simple_ast_live["display_accuracy"],
+                    python_multiple_ast_live["display_accuracy"],
+                    python_parallel_ast_live["display_accuracy"],
+                    python_parallel_multiple_ast_live["display_accuracy"],
+                    overall_accuracy_multi_turn["display_accuracy"],
+                    multi_turn_base["display_accuracy"],
+                    multi_turn_miss_func["display_accuracy"],
+                    multi_turn_miss_param["display_accuracy"],
+                    multi_turn_long_context["display_accuracy"],
+                    summary_web_search["display_accuracy"],
+                    web_search_base["display_accuracy"],
+                    web_search_no_snippet["display_accuracy"],
+                    summary_memory["display_accuracy"],
+                    memory_kv["display_accuracy"],
+                    memory_vector["display_accuracy"],
+                    memory_rec_sum["display_accuracy"],
+                    total_relevance["display_accuracy"],
+                    total_irrelevance["display_accuracy"],
+                    format_sensitivity_max_delta,
+                    format_sensitivity_std,
+                    model_config.org,
+                    model_config.license,
+                ]
+            )
+        except:
+            pass
 
     # Write Non-Live Score File
     write_score_csv_file(

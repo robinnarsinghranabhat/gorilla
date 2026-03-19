@@ -2181,7 +2181,8 @@ MODEL_CONFIG_MAPPING = {
 # Uncomment to get the supported_models.py file contents
 # print(repr(list(MODEL_CONFIG_MAPPING.keys())))
 
-## VLLM RESPONSES DIRECT ##
+######  ======= FOR 20B MODELS ========= #######
+## VLLM RESPONSES DIRECT 20b##
 """
 bfcl generate \
   --model openai/gpt-oss-20b \
@@ -2190,11 +2191,11 @@ bfcl generate \
 --allow-overwrite
 """
 MODEL_CONFIG_MAPPING.update({
-    "openai-resp-stream/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
-        stream=True,
-        model_name="openai/gpt-oss-20b",  # Name used by your inference server
+    "openai-ls-resp/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        stream=False,
+        model_name="vllm/openai/gpt-oss-20b",  # Name used by your inference server
 
-        display_name="openai/gpt-oss-20b VLLM DIRECT Streaming Responses",  # Name to be displayed in scoring tables
+        display_name="openai/gpt-oss-20b LS VLLM Responses",  # Name to be displayed in scoring tables
 
         url="https://huggingface.co/openai/gpt-oss-20b",
         org="OpenAI",
@@ -2210,6 +2211,26 @@ MODEL_CONFIG_MAPPING.update({
 })
 
 ### VLLM RESPONSES NON-STREAMING
+# MODEL_CONFIG_MAPPING.update({
+#     "openai-resp/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+#         stream=False,
+#         model_name="openai/gpt-oss-20b",  # Name used by your inference server
+
+#         display_name="openai/gpt-oss-20b VLLM DIRECT Non-Streaming Responses",  # Name to be displayed in scoring tables
+
+#         url="https://huggingface.co/openai/gpt-oss-20b",
+#         org="OpenAI",
+#         license="apache-2.0",
+#         model_handler=OpenAIResponsesHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+#         input_price=None,
+#         output_price=None,
+#         is_fc_model=True,
+#         underscore_to_dot=True,
+
+#     ),
+#     # Similarly, you may add multiple entries for other models within this dict
+# })
+
 MODEL_CONFIG_MAPPING.update({
     "openai-resp/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
         stream=False,
@@ -2231,23 +2252,21 @@ MODEL_CONFIG_MAPPING.update({
 })
 
 
-## VLLM CC DIRECT ##
+## VLLM CC DIRECT 20B ##
 
 
 #### CC Streaming
-"""
-bfcl generate \
-  --model openai-cc-stream/gpt-oss-20b \
-  --test-category multi_turn \
-  --num-threads 8 \
---allow-overwrite
-"""
+
 MODEL_CONFIG_MAPPING.update({
-    "openai-cc-stream/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+    #  "openai-cc-stream-no-reason/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+    #     stream=True,
+
+    # openai-cc-no-reason/gpt-oss-20b
+    "openai-cc-stream-reason-tool-fix/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
         stream=True,
         model_name="openai/gpt-oss-20b",  # Name used by your inference server
 
-        display_name="openai/gpt-oss-20b VLLM DIRECT Streaming CC",  # Name to be displayed in scoring tables
+        display_name="openai/gpt-oss-20b VLLM DIRECT Streaming CC with Reasoning && Tool Fix",  # Name to be displayed in scoring tables
 
         url="https://huggingface.co/openai/gpt-oss-20b",
         org="OpenAI",
@@ -2268,7 +2287,26 @@ MODEL_CONFIG_MAPPING.update({
         stream=False,
         model_name="openai/gpt-oss-20b",  # Name used by your inference server
 
-        display_name="openai/gpt-oss-20b VLLM DIRECT Non-Streaming CC",  # Name to be displayed in scoring tables
+        display_name="openai/gpt-oss-20b VLLM DIRECT Non-Streaming CC - Client side Tool-Name Fix",  # Name to be displayed in scoring tables
+
+        url="https://huggingface.co/openai/gpt-oss-20b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAICompletionsHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    # Similarly, you may add multiple entries for other models within this dict
+})
+
+MODEL_CONFIG_MAPPING.update({
+    "openai-cc/gpt-oss-20b-streaming": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        stream=False,
+        model_name="openai/gpt-oss-20b",  # Name used by your inference server
+
+        display_name="openai/gpt-oss-20b VLLM DIRECT Streaming CC- Strip Reasoning Fields",  # Name to be displayed in scoring tables
 
         url="https://huggingface.co/openai/gpt-oss-20b",
         org="OpenAI",
@@ -2285,7 +2323,55 @@ MODEL_CONFIG_MAPPING.update({
 
 
 
+######  ======= FOR 120B MODELS ========= #######
+
+### VLLM RESPONSES NON-STREAMING
+MODEL_CONFIG_MAPPING.update({
+    "openai-resp/gpt-oss-120b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        stream=False,
+        model_name="openai/gpt-oss-120b",  # Name used by your inference server
+
+        display_name="openai/gpt-oss-120b VLLM DIRECT Non-Streaming Responses",  # Name to be displayed in scoring tables
+
+        url="https://huggingface.co/openai/gpt-oss-120b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAIResponsesHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+
+    ),
+    # Similarly, you may add multiple entries for other models within this dict
+})
+
+## VLLM CC DIRECT 120b ##
+### VLLM CC NON-STREAMING
+MODEL_CONFIG_MAPPING.update({
+    "openai-cc/gpt-oss-120b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        stream=False,
+        model_name="openai/gpt-oss-120b",  # Name used by your inference server
+
+        display_name="openai/gpt-oss-120b VLLM DIRECT Non-Streaming CC",  # Name to be displayed in scoring tables
+
+        url="https://huggingface.co/openai/gpt-oss-120b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAICompletionsHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    # Similarly, you may add multiple entries for other models within this dict
+})
+
+
+## garr.io .. 
 ### LS->VLLM ###
+
+#### LS-vllm Responses 120B
 """
 bfcl generate \
   --model vllm/openai/gpt-oss-20b \
@@ -2294,9 +2380,26 @@ bfcl generate \
 --allow-overwrite
 """
 MODEL_CONFIG_MAPPING.update({
-    "vllm/openai/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+    "openai-resp-lsReasonSupport-vllm/gpt-oss-120b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        model_name="vllm/openai/gpt-oss-120b",  # Name used by your inference server
+        display_name="openai/gpt-oss-120b (FC) (Llama Stack Responses Reasoning support)",  # Name to be displayed in scoring tables
+        url="https://huggingface.co/openai/gpt-oss-120b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAIResponsesHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    # Similarly, you may add multiple entries for other models within this dict
+})
+
+#### LS-vllm Resp 20B
+MODEL_CONFIG_MAPPING.update({
+    "openai-ls-vllm-resp/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
         model_name="vllm/openai/gpt-oss-20b",  # Name used by your inference server
-        display_name="openai/gpt-oss-20b (FC) (Llama Stack Responses)",  # Name to be displayed in scoring tables
+        display_name="openai/gpt-oss-20b (FC) (Llama Stack Responses Invalid Tool Name Stripped)",  # Name to be displayed in scoring tables
         url="https://huggingface.co/openai/gpt-oss-20b",
         org="OpenAI",
         license="apache-2.0",
@@ -2305,6 +2408,65 @@ MODEL_CONFIG_MAPPING.update({
         output_price=None,
         is_fc_model=True,
         underscore_to_dot=True,
+    ),
+    # Similarly, you may add multiple entries for other models within this dict
+})
+
+MODEL_CONFIG_MAPPING.update({
+    "openai-lsReasonFix-vllm-resp/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        model_name="vllm/openai/gpt-oss-20b",  # Name used by your inference server
+        display_name="openai/gpt-oss-20b (FC) (Llama Stack Responses Reasoning Fix)",  # Name to be displayed in scoring tables
+        url="https://huggingface.co/openai/gpt-oss-20b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAIResponsesHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+    # Similarly, you may add multiple entries for other models within this dict
+})
+
+
+
+### VLLM CC NON-STREAMING
+MODEL_CONFIG_MAPPING.update({
+    "openai-cc-old-ls-vllm/gpt-oss-120b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        stream=False,
+        model_name="vllm/openai/gpt-oss-120b",  # Name used by your inference server
+
+        display_name="openai/gpt-oss-120b Old-LS-VLLM Non-Streaming CC",  # Name to be displayed in scoring tables
+
+        url="https://huggingface.co/openai/gpt-oss-120b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAICompletionsHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+
+    ),
+    # Similarly, you may add multiple entries for other models within this dict
+})
+
+MODEL_CONFIG_MAPPING.update({
+    "openai-cc/gpt-oss-20b-exclude-reasoning-fix-tool-name": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
+        stream=False,
+        model_name="openai/gpt-oss-20b",  # Name used by your inference server
+
+        display_name="openai/gpt-oss-20b VLLM DIRECT Non-Streaming CC- Strip Reasoning Fields",  # Name to be displayed in scoring tables
+
+        url="https://huggingface.co/openai/gpt-oss-20b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAICompletionsHandler,  # Or alternatively OpenAICompletionsHandler for Chat Completions
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+
     ),
     # Similarly, you may add multiple entries for other models within this dict
 })

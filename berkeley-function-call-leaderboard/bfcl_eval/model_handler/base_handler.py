@@ -1,3 +1,4 @@
+import itertools
 import json
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
@@ -60,6 +61,7 @@ class BaseHandler:
         # Replace the slash with underscore to avoid creating subdirectories
         self.registry_dir_name = registry_name.replace("/", "_")
         self.temperature = temperature
+        self._empty_model_response_counter = itertools.count(1)
 
         # Set any additional attributes passed via kwargs
         for _key, _value in kwargs.items():
@@ -271,7 +273,8 @@ class BaseHandler:
                     )
 
                     if is_empty_execute_response(decoded_model_responses):
-                        print("Empty response from the model. Proceed to next turn.")
+                        count = next(self._empty_model_response_counter)
+                        print(f"[Empty model response #{count}] Proceed to next turn.")
                         current_step_inference_log.append(
                             {
                                 "role": "handler_log",

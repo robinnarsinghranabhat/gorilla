@@ -87,26 +87,43 @@ class OpenAIResponsesHandler(BaseHandler):
     @retry_with_backoff(error_type=RateLimitError)
     def generate_with_backoff(self, **kwargs):
         start_time = time.time()
-
         # self._debug_gate.wait()
 
         # kwargs['metadata'] = {"request_id": getattr(self, '_debug_id', 'unknown')}
         # kwargs['stream'] = True
         valid_tool_names = {t["name"] for t in kwargs.get("tools", [])} if "tools" in kwargs else set()
-        if kwargs.get('stream'):
-            stream = self.client.responses.create(**kwargs)
-            for event in stream:
-                if event.type == "response.function_call_arguments.done" and event.name not in valid_tool_names:
-                    count = next(self._invalid_tool_counter)
-                    print(f"Invalid tool #{count}] {event.name}, valid: {valid_tool_names}")
-                if event.type == "response.completed":
-                    api_response = event.response
-        else:
+        try:
+            # import pdb; pdb.set_trace()
             api_response = self.client.responses.create(**kwargs)
-            for item in api_response.output:
-                if item.type == "function_call" and item.name not in valid_tool_names:
-                    count = next(self._invalid_tool_counter)
-                    print(f"[Invalid tool #{count}] {item.name}, valid: {valid_tool_names}")
+            if kwargs.get('stream'):
+                # raise e
+                for event in api_response:
+                    if event.type == "response.function_call_arguments.done" and event.name not in valid_tool_names:
+                        count = next(self._invalid_tool_counter)
+                        print(f"Invalid tool #{count}] {event.name}, valid: {valid_tool_names}")
+                    if event.type == "response.completed":
+                        api_response = event.response
+            else:
+                # if len(kwargs.get('input')) < 10:
+                for item in api_response.output:
+                    if item.type == "function_call" and item.name not in valid_tool_names:
+                        # import pdb; pdb.set_trace()
+                        count = next(self._invalid_tool_counter)
+                        print(f"[Invalid tool #{count}] {item.name}, valid: {valid_tool_names}")
+        except Exception as e:
+            err_str = e.__str__()
+            print(err_str)
+            # catch mcp_call error
+            if "mcp_call" in err_str:
+               pass
+            else:
+                # import pdb; pdb.set_trace()
+                pass
+            raise e
+            # if len(kwargs.get('messages'), []) < 10:
+            #     import pdb; pdb.set_trace()
+            # print("Main Exception")
+
         # try:
         #     api_response = self.client.responses.create(**kwargs)
         #     print(api_response)
@@ -200,6 +217,8 @@ class OpenAIResponsesHandler(BaseHandler):
 
         for func_call in api_response.output:
             if func_call.type == "function_call":
+                if "<|channel|>" in func_call.name:
+                    func_call.name = func_call.name.split("<|channel|>")[0]
                 model_responses.append({func_call.name: func_call.arguments})
                 tool_call_ids.append(func_call.call_id)
 

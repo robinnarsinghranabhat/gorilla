@@ -37,6 +37,8 @@ class OpenAICompletionsHandler(BaseHandler):
         self.client = OpenAI(**self._build_client_kwargs())
         self.stream = kwargs.get("stream", False)
         self._invalid_tool_counter = itertools.count(1)
+        self._empty_response_counter = itertools.count(1)
+        
 
     def _build_client_kwargs(self):
         """Collect OpenAI client keyword arguments from environment variables, but only
@@ -90,17 +92,12 @@ class OpenAICompletionsHandler(BaseHandler):
                                 count = next(self._invalid_tool_counter)
                                 print(f"[Invalid tool #{count}] {tc.function.name}, valid: {valid_tool_names}")
                 api_response = self._assemble_chat_completion(chunks)
-
-                msg = api_response.choices[0].message
-                if not msg.content and not msg.tool_calls and len(kwargs.get('messages')) < 10:
-                # if not msg.content and not msg.tool_calls:
-                    print(f"WARNING: assembled response has neither content nor tool_calls (id={api_response.id})")
-                    import pdb; pdb.set_trace()
+                # import pdb; pdb.set_trace()
 
                 mult_tools = api_response.choices[0].message.tool_calls
                 if mult_tools and len(mult_tools) > 1:
                     print("Multple tool calls")
-                    import pdb; pdb.set_trace()
+                    # import pdb; pdb.set_trace()
             else:
                 api_response = self.client.chat.completions.create(**kwargs)
                 tool_calls = api_response.choices[0].message.tool_calls or []
@@ -111,9 +108,20 @@ class OpenAICompletionsHandler(BaseHandler):
 
             end_time = time.time()
         except Exception as e:
-            print(e.__str__())
-            if len(kwargs.get('messages'), []) < 10:
+            err_str = e.__str__()
+            print(err_str)
+            
+            if "mcp_call" in err_str:
+                pass
+            elif "max_tokens must be at least" in err_str:
                 import pdb; pdb.set_trace()
+                # pass
+            elif "unexpected tokens remaining in message" in err_str:
+                pass
+            else:
+                # pass
+                import pdb; pdb.set_trace()
+            raise e
             print("Main Exception")
 
         return api_response, end_time - start_time
@@ -162,12 +170,12 @@ class OpenAICompletionsHandler(BaseHandler):
                 type="function",
             )
             for i in range(len(tool_call_names))
-        ] or None
+        ] or []
         # if tool_calls and len(tool_calls) > 1:
         #     import pdb; pdb.set_trace()
         message = ChatCompletionMessage(
             role="assistant",
-            content=content or None,
+            content=content or "",
             tool_calls=tool_calls,
         )
         if reasoning:
@@ -222,6 +230,10 @@ class OpenAICompletionsHandler(BaseHandler):
 
     def _parse_query_response_FC(self, api_response: Any) -> dict:
         try:
+            # Strip <|channel|> and everything after from tool names
+            for func_call in api_response.choices[0].message.tool_calls:
+                if "<|channel|>" in func_call.function.name:
+                    func_call.function.name = func_call.function.name.split("<|channel|>")[0]
             model_responses = [
                 {func_call.function.name: func_call.function.arguments}
                 for func_call in api_response.choices[0].message.tool_calls
@@ -232,8 +244,10 @@ class OpenAICompletionsHandler(BaseHandler):
         except:
             model_responses = api_response.choices[0].message.content
             tool_call_ids = []
-
         model_responses_message_for_chat_history = api_response.choices[0].message
+        # Strip reasoning before propagating back to vLLM to avoid invalid input errors
+        # if hasattr(model_responses_message_for_chat_history, "reasoning"):
+        #     model_responses_message_for_chat_history.reasoning = None
 
         return {
             "model_responses": model_responses,

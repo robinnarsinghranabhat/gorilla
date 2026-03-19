@@ -367,11 +367,18 @@ def generate_results(args, model_name, test_cases_total):
     finally:
         # Write invalid tool call count to file
         invalid_count = next(handler._invalid_tool_counter) - 1 if hasattr(handler, '_invalid_tool_counter') else 0
-        if invalid_count > 0:
+        empty_count = next(handler._empty_response_counter) - 1 if hasattr(handler, '_empty_response_counter') else 0
+        empty_model_count = next(handler._empty_model_response_counter) - 1 if hasattr(handler, '_empty_model_response_counter') else 0
+        if invalid_count > 0 or empty_count > 0 or empty_model_count > 0:
+            print(f"\nTotal invalid tool calls: {invalid_count}")
+            print(f"Total empty responses (no content/tool_calls): {empty_count}")
+            print(f"Total empty model responses (empty execute): {empty_model_count}")
             invalid_tools_path = RESULT_PATH / model_name.replace("/", "-")
             invalid_tools_path.mkdir(parents=True, exist_ok=True)
             with open(invalid_tools_path / "invalid_tools.txt", "w") as f:
                 f.write(f"Total invalid tool calls: {invalid_count}\n")
+                f.write(f"Total empty responses (no content/tool_calls): {empty_count}\n")
+                f.write(f"Total empty model responses (empty execute): {empty_model_count}\n")
 
         # Signal writer thread to finish and wait for it
         write_queue.put(None)
