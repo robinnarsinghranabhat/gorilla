@@ -1,8 +1,10 @@
 import itertools
 import json
 import os
+import re
 import threading
 import time
+from collections import defaultdict
 
 from bfcl_eval.constants.type_mappings import GORILLA_TO_OPENAPI
 from bfcl_eval.model_handler.base_handler import BaseHandler
@@ -34,7 +36,12 @@ class OpenAIResponsesHandler(BaseHandler):
         self.model_style = ModelStyle.OPENAI_RESPONSES
         self.client = OpenAI(**self._build_client_kwargs())
         self.stream = kwargs.get("stream", False)
+        self.strip_channel = kwargs.get("strip_channel", False)
         self._invalid_tool_counter = itertools.count(1)
+        self._empty_response_counter = itertools.count(1)
+        self._error_lock = threading.Lock()
+        self._error_counts = defaultdict(int)
+        self._error_log = []
         self._debug_gate = threading.Event()
         self._debug_gate.set()  # open by default
 
@@ -84,10 +91,24 @@ class OpenAIResponsesHandler(BaseHandler):
         else:
             return default_decode_execute_prompting(result, has_tool_call_tag)
 
+    def _debug_break(self, msg=""):
+        """Pause all other threads and drop into pdb. Call self._debug_gate.set() in pdb to resume."""
+        self._debug_gate.clear()
+        if msg:
+            print(msg)
+        import pdb; pdb.set_trace()
+        self._debug_gate.set()
+
+    @staticmethod
+    def _normalize_error(err_str: str) -> str:
+        normalized = re.sub(r'-?\d+', '<NUM>', err_str)
+        normalized = re.sub(r'[a-f0-9]{8,}', '<ID>', normalized)
+        return normalized
+
     @retry_with_backoff(error_type=RateLimitError)
     def generate_with_backoff(self, **kwargs):
+        self._debug_gate.wait()
         start_time = time.time()
-        # self._debug_gate.wait()
 
         # kwargs['metadata'] = {"request_id": getattr(self, '_debug_id', 'unknown')}
         # kwargs['stream'] = True
@@ -96,7 +117,6 @@ class OpenAIResponsesHandler(BaseHandler):
             # import pdb; pdb.set_trace()
             api_response = self.client.responses.create(**kwargs)
             if kwargs.get('stream'):
-                # raise e
                 for event in api_response:
                     if event.type == "response.function_call_arguments.done" and event.name not in valid_tool_names:
                         count = next(self._invalid_tool_counter)
@@ -111,41 +131,13 @@ class OpenAIResponsesHandler(BaseHandler):
                         count = next(self._invalid_tool_counter)
                         print(f"[Invalid tool #{count}] {item.name}, valid: {valid_tool_names}")
         except Exception as e:
-            err_str = e.__str__()
-            print(err_str)
-            # catch mcp_call error
-            if "mcp_call" in err_str:
-               pass
-            else:
-                # import pdb; pdb.set_trace()
-                pass
+            err_str = str(e)
+            normalized = self._normalize_error(err_str)
+            with self._error_lock:
+                self._error_counts[normalized] += 1
+                self._error_log.append(err_str)
+            # self._debug_break(err_str)
             raise e
-            # if len(kwargs.get('messages'), []) < 10:
-            #     import pdb; pdb.set_trace()
-            # print("Main Exception")
-
-        # try:
-        #     api_response = self.client.responses.create(**kwargs)
-        #     print(api_response)
-        # except APIError as e:
-        #     import pdb; pdb.set_trace()
-        #     if "Unknown input type: mcp_call" in e.__str__():
-        #         import pdb; pdb.set_trace()
-        #     elif "Please reduce prompt" in e.__str__():
-        #         pass
-        #     elif "max_tokens must be at least" in e.__str__():
-        #         pass
-        #     else:
-        #         print(e)
-        #         import pdb; pdb.set_trace()
-        #     raise e
-        # try:
-        #     if isinstance(api_response.output[-1], McpCall):
-        #         if len(kwargs['input']) < 10:
-        #             import pdb; pdb.set_trace()
-        #         # import pdb; pdb.set_trace()
-        # except:
-        #     pass
 
         end_time = time.time()
 
@@ -217,7 +209,7 @@ class OpenAIResponsesHandler(BaseHandler):
 
         for func_call in api_response.output:
             if func_call.type == "function_call":
-                if "<|channel|>" in func_call.name:
+                if self.strip_channel and "<|channel|>" in func_call.name:
                     func_call.name = func_call.name.split("<|channel|>")[0]
                 model_responses.append({func_call.name: func_call.arguments})
                 tool_call_ids.append(func_call.call_id)

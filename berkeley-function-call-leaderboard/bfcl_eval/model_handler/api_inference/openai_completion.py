@@ -39,8 +39,10 @@ class OpenAICompletionsHandler(BaseHandler):
         self.model_style = ModelStyle.OPENAI_COMPLETIONS
         self.client = OpenAI(**self._build_client_kwargs())
         self.stream = kwargs.get("stream", False)
+        self.strip_channel = kwargs.get("strip_channel", False)
         self._invalid_tool_counter = itertools.count(1)
         self._empty_response_counter = itertools.count(1)
+        self._error_lock = threading.Lock()
         self._error_counts = defaultdict(int)  # normalized error type -> count
         self._error_log = []  # every individual error string
         self._debug_gate = threading.Event()
@@ -135,8 +137,9 @@ class OpenAICompletionsHandler(BaseHandler):
         except Exception as e:
             err_str = str(e)
             normalized = self._normalize_error(err_str)
-            self._error_counts[normalized] += 1
-            self._error_log.append(err_str)
+            with self._error_lock:
+                self._error_counts[normalized] += 1
+                self._error_log.append(err_str)
             # self._debug_break(err_str)
             raise e
 
@@ -190,8 +193,9 @@ class OpenAICompletionsHandler(BaseHandler):
 
         if finish_reason is None:
             err_msg = "Stream missing finish_reason, defaulting to 'tool_calls' or 'stop'"
-            self._error_counts[err_msg] += 1
-            self._error_log.append(err_msg)
+            with self._error_lock:
+                self._error_counts[err_msg] += 1
+                self._error_log.append(err_msg)
             finish_reason = "tool_calls" if tool_calls else "stop"
             # This is buggy !!
             # self._debug_break()
@@ -253,10 +257,10 @@ class OpenAICompletionsHandler(BaseHandler):
 
     def _parse_query_response_FC(self, api_response: Any) -> dict:
         try:
-            # Strip <|channel|> and everything after from tool names
-            for func_call in api_response.choices[0].message.tool_calls:
-                if "<|channel|>" in func_call.function.name:
-                    func_call.function.name = func_call.function.name.split("<|channel|>")[0]
+            if self.strip_channel:
+                for func_call in api_response.choices[0].message.tool_calls:
+                    if "<|channel|>" in func_call.function.name:
+                        func_call.function.name = func_call.function.name.split("<|channel|>")[0]
             model_responses = [
                 {func_call.function.name: func_call.function.arguments}
                 for func_call in api_response.choices[0].message.tool_calls

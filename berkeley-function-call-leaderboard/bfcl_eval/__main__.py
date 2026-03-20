@@ -173,6 +173,11 @@ def generate(
         "--randomize",
         help="Randomize the order of test cases instead of running sequentially.",
     ),
+    strip_channel: bool = typer.Option(
+        False,
+        "--strip-channel",
+        help="Strip <|channel|> and everything after from tool names in model responses.",
+    ),
 ):
     """
     Generate the LLM response for one or more models on a test-category (same as openfunctions_evaluation.py).
@@ -198,6 +203,7 @@ def generate(
         lora_modules=lora_modules,
         num_tests=num_tests,
         randomize=randomize,
+        strip_channel=strip_channel,
     )
     load_dotenv(dotenv_path=DOTENV_PATH, verbose=True, override=True)  # Load the .env file
     generation_main(args)
