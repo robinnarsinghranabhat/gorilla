@@ -2415,7 +2415,7 @@ MODEL_CONFIG_MAPPING.update({
 MODEL_CONFIG_MAPPING.update({
     "openai-lsReasonFix-vllm-resp/gpt-oss-20b": ModelConfig(  # Name recognized by BFCL. Used in bfcl subcommands and path construction for results and scores
         model_name="vllm/openai/gpt-oss-20b",  # Name used by your inference server
-        display_name="openai/gpt-oss-20b (FC) (Llama Stack Responses Reasoning Fix)",  # Name to be displayed in scoring tables
+        display_name="openai/gpt-oss-20b (FC) (Llama Stack Responses Reasoning Fix | Tool Call Fix)",  # Name to be displayed in scoring tables
         url="https://huggingface.co/openai/gpt-oss-20b",
         org="OpenAI",
         license="apache-2.0",
@@ -2469,4 +2469,41 @@ MODEL_CONFIG_MAPPING.update({
 
     ),
     # Similarly, you may add multiple entries for other models within this dict
+})
+
+
+
+
+#### Bedrock Direct - Responses API - gpt-oss-120b
+MODEL_CONFIG_MAPPING.update({
+    "openai-bedrock-resp/gpt-oss-120b": ModelConfig(
+        stream=False,
+        model_name="openai.gpt-oss-120b",
+        display_name="openai/gpt-oss-120b Bedrock Direct Responses API",
+        url="https://huggingface.co/openai/gpt-oss-120b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAIResponsesHandler,
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
+})
+
+#### LlamaStack -> Bedrock - Responses API - gpt-oss-120b
+MODEL_CONFIG_MAPPING.update({
+    "openai-ls-bedrock-resp/gpt-oss-120b": ModelConfig(
+        stream=False,
+        model_name="bedrock/openai.gpt-oss-120b",
+        display_name="openai/gpt-oss-120b LlamaStack Bedrock Responses API",
+        url="https://huggingface.co/openai/gpt-oss-120b",
+        org="OpenAI",
+        license="apache-2.0",
+        model_handler=OpenAIResponsesHandler,
+        input_price=None,
+        output_price=None,
+        is_fc_model=True,
+        underscore_to_dot=True,
+    ),
 })

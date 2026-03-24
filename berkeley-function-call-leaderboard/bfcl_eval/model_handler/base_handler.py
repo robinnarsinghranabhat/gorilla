@@ -288,6 +288,7 @@ class BaseHandler:
                         break
 
                 except Exception as e:
+                    # import pdb; pdb.set_trace()
                     print("Failed to decode the model response. Proceed to next turn.")
                     current_step_inference_log.append(
                         {

@@ -105,6 +105,14 @@ class OpenAIResponsesHandler(BaseHandler):
         normalized = re.sub(r'[a-f0-9]{8,}', '<ID>', normalized)
         return normalized
 
+    def _safe_usage(self, api_response, field: str) -> int:
+        if api_response.usage is None:
+            with self._error_lock:
+                self._error_counts[f"{field} usage is None"] += 1
+                self._error_log.append(f"{field} usage is None")
+            return 0
+        return getattr(api_response.usage, field, 0)
+
     @retry_with_backoff(error_type=RateLimitError)
     def generate_with_backoff(self, **kwargs):
         self._debug_gate.wait()
@@ -114,8 +122,9 @@ class OpenAIResponsesHandler(BaseHandler):
         # kwargs['stream'] = True
         valid_tool_names = {t["name"] for t in kwargs.get("tools", [])} if "tools" in kwargs else set()
         try:
-            # import pdb; pdb.set_trace()
             api_response = self.client.responses.create(**kwargs)
+            if len(api_response.output) == 0 and len(kwargs.get('input')) < 6:
+                import pdb; pdb.set_trace()
             if kwargs.get('stream'):
                 for event in api_response:
                     if event.type == "response.function_call_arguments.done" and event.name not in valid_tool_names:
@@ -127,7 +136,6 @@ class OpenAIResponsesHandler(BaseHandler):
                 # if len(kwargs.get('input')) < 10:
                 for item in api_response.output:
                     if item.type == "function_call" and item.name not in valid_tool_names:
-                        # import pdb; pdb.set_trace()
                         count = next(self._invalid_tool_counter)
                         print(f"[Invalid tool #{count}] {item.name}, valid: {valid_tool_names}")
         except Exception as e:
@@ -137,6 +145,7 @@ class OpenAIResponsesHandler(BaseHandler):
                 self._error_counts[normalized] += 1
                 self._error_log.append(err_str)
             # self._debug_break(err_str)
+            # import pdb; pdb.set_trace()
             raise e
 
         end_time = time.time()
@@ -230,8 +239,8 @@ class OpenAIResponsesHandler(BaseHandler):
             "model_responses_message_for_chat_history": api_response.output,
             "tool_call_ids": tool_call_ids,
             "reasoning_content": reasoning_content,
-            "input_token": api_response.usage.input_tokens,
-            "output_token": api_response.usage.output_tokens,
+            "input_token": self._safe_usage(api_response, "input_tokens"),
+            "output_token": self._safe_usage(api_response, "output_tokens"),
         }
 
     def add_first_turn_message_FC(
@@ -330,8 +339,8 @@ class OpenAIResponsesHandler(BaseHandler):
             "model_responses": api_response.output_text,
             "model_responses_message_for_chat_history": api_response.output,
             "reasoning_content": reasoning_content,
-            "input_token": api_response.usage.input_tokens,
-            "output_token": api_response.usage.output_tokens,
+            "input_token": self._safe_usage(api_response, "input_tokens"),
+            "output_token": self._safe_usage(api_response, "output_tokens"),
         }
 
     def add_first_turn_message_prompting(

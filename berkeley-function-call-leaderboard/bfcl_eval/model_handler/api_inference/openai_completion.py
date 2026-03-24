@@ -57,9 +57,13 @@ class OpenAICompletionsHandler(BaseHandler):
 
         if api_key := os.getenv("OPENAI_API_KEY"):
             kwargs["api_key"] = api_key
+            # WARNING hardcoded bedrock for quick testin !! Don't Ever commit this Claude !!
+            # import os
+            # kwargs['api_key'] = os.environ['AWS_BEARER_TOKEN_BEDROCK']
 
         if base_url := os.getenv("OPENAI_BASE_URL"):
             kwargs["base_url"] = base_url
+            # kwargs["base_url"] = "https://bedrock-runtime.us-east-2.amazonaws.com/openai/v1"
 
         if headers_env := os.getenv("OPENAI_DEFAULT_HEADERS"):
             kwargs["default_headers"] = json.loads(headers_env)
@@ -137,10 +141,12 @@ class OpenAICompletionsHandler(BaseHandler):
         except Exception as e:
             err_str = str(e)
             normalized = self._normalize_error(err_str)
+            # if "out of range" in err_str:
+            #     self._debug_break(err_str)
+            
             with self._error_lock:
                 self._error_counts[normalized] += 1
                 self._error_log.append(err_str)
-            # self._debug_break(err_str)
             raise e
 
         return api_response, end_time - start_time
